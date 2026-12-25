@@ -1,4 +1,5 @@
 """Urgench construction bot. Run one instance with a persistent /data volume."""
+import registry
 import base64
 import hashlib
 import json
@@ -96,6 +97,7 @@ class Bot:
                 message INTEGER PRIMARY KEY, payload TEXT, retry_at INTEGER,
                 attempts INTEGER DEFAULT 1);
             ''')
+        self.registry = registry.Store(self.db, self.chat, self.owner)
         baseline = Path(os.getenv('BASELINE_FILE', 'baseline.json'))
         self.baseline = json.loads(baseline.read_text())
         self.started = int(time.time())
@@ -754,6 +756,7 @@ class Bot:
                 self.send('Муддати ўтган вазифалар:\n' + '\n'.join(
                     f'#{i}: {title} — {who}; муддат {due}' for i,title,who,due in rows))
             self.set_state(key, 'sent')
+        registry.remind(self, now)
         # Batch ordinary text, avoiding an AI call and response for every message.
         if time.time()-float(self.get_state('text_check', '0')) < 300:
             return
@@ -829,9 +832,12 @@ class Bot:
             return
         if m.get('chat',{}).get('id') != self.chat:
             return
+        if registry.handle(self, m, cmd):
+            return
         if cmd in ('/start', '/help'):
             self.send('Янги расм, видео ва овозли хабар автоматик таҳлил қилинади. Матнлар 5 дақиқалик тўпламда кузатилади.\n'
                 'Эгаси учун: /holat — бот ҳолати; /status — 7 кун; /bugun — 1 кун; /vazifalar — вазифалар.\n'
+                '/hujjatlar — ҳужжатлар реестри · /hyordam — қўлланма · /hexcel — Excel.\n'
                 '/vazifa YYYY-MM-DD | масъул | иш\n/bajarildi рақам\n/tahlil — медиани қўлда таҳлил.\n'
                 '/nuqson YYYY-MM-DD | масъул | қават/ўқ | камчилик\n'
                 '/nuqsonlar — очиқ журнал; /yopildi рақам — далилга Reply ва эгаси тасдиғи.\n'
